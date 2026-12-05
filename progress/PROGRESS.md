@@ -1,14 +1,21 @@
 # Progress (canonical tracking log)
 
-## Setup state
-- **Repository setup:** IN_PROGRESS
-- **Learning:** PAUSED
-- **Active learning day:** None
-- **First planned lesson:** Day 001 (locked until setup verified)
+## Study state
+- **Repository connection:** VERIFIED — GitHub user `shiv11kumar`
+- **Learning:** STARTED
+- **Active learning day:** 001 — JDK, JRE, JVM, Java bytecode + Two Sum
+- **Submission status:** NOT_SUBMITTED
 - **Approved:** 0 / 252
+- **Next lesson:** Day 002 — LOCKED until Day 001 receives explicit PASS
+- **LeetHub sync:** Not independently verifiable from current connected GitHub repositories; the user reports that extension setup is complete.
 
 | Lesson | Submission PR | Test evidence | Mentor verdict |
 |---|---|---|---|
-| Day 001 | — | — | NOT_STARTED |
+| Day 001 | — | — | NOT_SUBMITTED |
 
-**Progress rule:** After setup is marked READY, start Day 001. Day N+1 unlocks only after a submitted attempt receives a recorded PASS for Day N. A GitHub Actions green check or self-check does not mean PASS.
+## Review rule
+Each active day requires both (1) concept/build assignment and (2) one DSA solution.
+Review Java source, outputs, at least three edge cases, correctness, time/space complexity, and explanation.
+PASS requires at least 80/100 and no blocking correctness issue; otherwise NEEDS_REVISION.
+
+Progress is tracked in GitHub. Do not unlock Day N+1 based on the calendar or an automated check alone.
