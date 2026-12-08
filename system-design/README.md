@@ -19,6 +19,10 @@ An English + Roman Hinglish course in **low-level design (LLD)** and **high-leve
 
 *Both sessions may have identical client timestamps. If A commits, B gets no inserted row. If A rolls back, B can commit its own claim. / Timestamps barabar ho sakte hain. Faisla shared key aur transaction ka result karta hai.* [Run it in PostgreSQL](labs/README.md).
 
+## Detailed foundations
+
+[Open category-wise notes for Weeks 01–08](foundations/README.md). The interactive reader also offers a **Foundation notes** section. Use the [Spring booking lab](labs/booking-api/README.md) to run the project and its integration tests.
+
 ## The route
 
 | Weeks | Study days | Focus | What you produce |
@@ -50,4 +54,4 @@ An English + Roman Hinglish course in **low-level design (LLD)** and **high-leve
 
 ## Editing the course
 
-Source content and presentation live in `source/`. Rebuild the standalone reader and Markdown chapters with `python source/build.py` from this directory. The build needs Python 3.9+ and Graphviz `dot`. Reading and playing the downloaded HTML requires only a browser. Diagrams use English engineering labels in both languages. Each lesson pairs those labels with an English explanation and a Roman Hinglish interpretation.
+Source content and presentation live in `source/`. Install the reader build dependency with `npm install --prefix source`, then rebuild using `python source/build.py` from this directory. The build needs Python 3.9+, Node.js 20+ and Graphviz `dot`. Reading and playing the downloaded HTML requires only a browser. Diagrams use English engineering labels in both languages. Each lesson pairs those labels with an English explanation and a Roman Hinglish interpretation.

@@ -98,7 +98,14 @@ def materials():
     for item in weeks + start + cases + advanced:
         assert set(item['refs']) <= refs.keys()
     assert [w['n'] for w in weeks] == list(range(1,37))
-    return dict(weeks=weeks,phases=phases,sims=sims,refs=refs,start=start,cases=cases,advanced=advanced)
+    foundation = []
+    notes = ROOT / 'foundations'
+    for path in sorted(notes.glob('[0-9][0-9]-*.md')):
+        markdown_text = path.read_text(encoding='utf-8')
+        html = subprocess.check_output(['node', str(SOURCE / 'render-foundation.cjs')], input=markdown_text.encode()).decode()
+        title = markdown_text.splitlines()[0].removeprefix('# ')
+        foundation.append(dict(id=path.stem, title=title, html=html))
+    return dict(weeks=weeks,phases=phases,sims=sims,refs=refs,start=start,cases=cases,advanced=advanced,foundation=foundation)
 
 def write(relative, text):
     path = ROOT / relative

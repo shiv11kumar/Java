@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Build dependencies for the offline course reader",
+  "dependencies": {
+    "marked": "17.0.5"
+  }
+}

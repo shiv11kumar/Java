@@ -7,7 +7,7 @@ const local = (en, hi) => language ? hi : en;
 const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paired = a => esc(a[language]);
 const pad = n => String(n).padStart(2,'0');
-const sections = {roadmap:['Roadmap','Roadmap'],start:['Prerequisites','Pehle kya aana chahiye'],sim:['Simulations','Animations'],cases:['Casebook','Design cases'],advanced:['Advanced studio','Advanced studio'],sources:['Sources','Sources']};
+const sections = {foundations:['Foundation notes','Detailed notes'],roadmap:['Roadmap','Roadmap'],start:['Prerequisites','Pehle kya aana chahiye'],sim:['Simulations','Animations'],cases:['Casebook','Design cases'],advanced:['Advanced studio','Advanced studio'],sources:['Sources','Sources']};
 let frame = 0, variant = 0, timer = null;
 function stop(){if(timer !== null) clearInterval(timer);timer=null;}
 function phaseFor(n){return course.phases.find(p=>n>=p.first&&n<=p.last);}
@@ -23,6 +23,34 @@ function roadmap(){
  const cards=course.phases.map(p=>'<article class="phase" style="--accent:'+p.color+'"><div class="kicker">'+local('Weeks','Weeks')+' '+pad(p.first)+'–'+pad(p.last)+'</div><h3>'+paired(p.name)+'</h3><p>'+paired(p.output)+'</p><div class="pills">'+course.weeks.filter(w=>w.n>=p.first&&w.n<=p.last).map(w=>'<a class="pill" href="#week/'+w.n+'" aria-label="Week '+w.n+' · '+esc(w.title)+'" title="'+esc(w.title)+'">'+pad(w.n)+'</a>').join('')+'</div></article>').join('');
  return '<section class="hero"><div class="lead"><div class="eyebrow">Java · LLD · HLD</div><h1>'+local('From one object to a distributed system.','Ek object se distributed system tak.')+'</h1><p>'+local('Learn design by following a booking from its first Java object to its hardest failure cases.','Ek booking ko Java object se shuru karo. Phir dekho jab do servers, retries aur failures beech mein aate hain toh design kaise badalta hai.')+'</p><a class="primary" href="#start">'+local('Check prerequisites','Prerequisites dekho')+' →</a></div>'+hero()+'</section><div class="sectionhead"><h2>'+local('The 36-week route','36 hafton ka roadmap')+'</h2><p>'+local('Choose a week to see its diagram and exercise.','Diagram aur exercise ke liye week number chuno.')+'</p></div><div class="phasegrid">'+cards+'</div><section class="sectioncontent note">'+local('Study rhythm: six sessions of 100–120 minutes and one lighter 60–75 minute review per week. Weeks are study units. The next assigned day opens after a reviewer passes both your work and one Java DSA solution.','Har week chhe sessions 100–120 minute aur ek halka review 60–75 minute. Week ek study unit hai. Agla assigned day tab khulta hai jab reviewer learning task aur ek Java DSA solution dono PASS kare.')+'</section>';
 }
+
+const foundationQuestions = {
+ '01-java': ['Which key finds the saved booking?', ['A new key with the same tenant and slot','A key with a different tenant','Any key with the same hash code'], 0, 'Record equality compares its components. Equal hashes alone are insufficient.'],
+ '02-dsa': ['In Two Sum, when should you add the current value?', ['Before checking for its complement','After checking for its complement','Only after sorting'], 1, 'Checking first prevents using the current index twice.'],
+ '03-concurrency': ['What does volatile alone guarantee for count++?', ['An atomic increment','Visibility of the variable, while increment is still non-atomic','A lock shared by servers'], 1, 'Increment still combines a read, modification and write.'],
+ '04-sql': ['A and B claim the same slot. A rolls back. What may happen?', ['B can insert and commit','B must always fail','Both automatically commit'], 0, 'B waits for A; after rollback the conflicting tentative row is gone.'],
+ '05-network-http': ['A client times out during POST. What can you infer?', ['The server definitely rolled back','The caller stopped waiting; the server may have committed','The server definitely returned 409'], 1, 'The response can be lost after commit.'],
+ '06-spring': ['Where does the sample enforce one owner for a slot?', ['A controller variable','The PostgreSQL primary key','A browser clock'], 1, 'The shared unique key arbitrates competing inserts.'],
+ '07-testing': ['Which experiment tests the real uniqueness constraint?', ['A mocked repository returning 409','Two real database sessions competing for the same key','A syntax-only check'], 1, 'The two-session test exercises the database boundary.']
+};
+function foundationQuiz(id){
+ const q=foundationQuestions[id];
+ return '<section class="card sectioncontent quiz"><h3>'+local('Check your understanding','Apni samajh check karo')+'</h3><p>'+esc(q[0])+'</p>'+q[1].map((answer,i)=>'<button class="secondary answer" data-answer="'+i+'">'+esc(answer)+'</button> ').join('')+'<p class="quiz-result" aria-live="polite"></p></section>';
+}
+function wireFoundationQuiz(id){
+ const q=foundationQuestions[id];
+ content.querySelectorAll('.answer').forEach(button=>button.onclick=()=>{
+  const correct=Number(button.dataset.answer)===q[2];
+  content.querySelector('.quiz-result').textContent=(correct ? local('Correct. ','Sahi. ') : local('Try again. ','Dobara socho. '))+(correct?q[3]:'');
+ });
+}
+function foundations(id) {
+ const selected=course.foundation.find(f=>f.id===id);
+ const cards=course.foundation.map(f=>'<a class="pill" href="#foundations/'+esc(f.id)+'">'+esc(f.title)+'</a>').join('');
+ if(!selected) return back()+title('Weeks 01–08',local('Detailed foundation notes','Detailed foundation notes'),local('Choose a category. Each chapter contains English definitions, Hinglish intuition, worked examples and exercises.','Category chuno. Har chapter mein English definitions, Hinglish samjhaav, examples aur exercises hain.'))+'<div class="pills">'+cards+'</div><section class="card sectioncontent"><h3>'+local('Practice with the API','API ke saath practice')+'</h3><p>'+local('Run the Spring booking API and observe two PostgreSQL requests competing for a slot.','Spring booking API chalao aur do PostgreSQL requests ko ek slot ke liye compete karte dekho.')+'</p><a href="labs/booking-api/README.md">'+local('Open lab instructions','Lab instructions kholo')+' →</a></section>';
+ return back()+'<p><a href="#foundations">← '+local('All categories','Saari categories')+'</a></p><div class="pills">'+cards+'</div><article class="card sectioncontent notes">'+selected.html+'</article><aside class="weekaside sectioncontent"><figure>'+course.weeks[[0,2,3,4,5,6,7][Number(id.slice(0,2))-1]].svg+'<figcaption>'+local('A related visual from the weekly lesson','Weekly lesson ka related diagram')+'</figcaption></figure></aside>'+foundationQuiz(id);
+}
+
 function capacity(){
  return '<section class="sectioncontent card"><h3>'+local('Size the redirect path','Redirect path ka load gino')+'</h3><p>'+local('Assume 864,000 reads/day and 2 kB of payload per response. Change the peak multiplier.','Roz 8.64 lakh reads aur har reply mein 2 kB payload maano. Peak multiplier badal kar dekho.')+'</p><label for="peak">'+local('Peak multiplier','Peak multiplier')+' <output id="peakvalue" for="peak"></output></label><br><input id="peak" type="range" min="1" max="30" value="12" style="width:min(340px,100%)"><p class="math" id="sizingresult" aria-live="polite"></p></section>';
 }
@@ -36,7 +64,7 @@ function week(n){
  const sim=course.sims.find(s=>s.week===n || (n===33&&s.week===5));
  return back()+title('Week '+pad(n)+' / '+paired(p.name),esc(w.title),paired(w.q))+
  '<div class="weekgrid"><section class="card"><div class="kicker">'+local('Definition','Concept')+'</div><p>'+paired(w.definition)+'</p><div class="rule"></div><div class="kicker">'+local('Worked example','Ek example')+'</div><p>'+paired(w.example)+'</p></section><aside class="weekaside"><figure>'+w.svg+'<figcaption>'+paired(w.q)+'</figcaption></figure></aside></div>'+
- (n===19?capacity():'')+'<section class="sectioncontent card"><h3>'+local('Try it','Khud karo')+'</h3><p>'+paired(w.task)+'</p>'+(sim?'<a href="#sim/'+sim.id+'">'+local('Open the interactive trace','Interactive trace kholo')+' →</a>':'')+'</section><details class="check"><summary>'+local('Check your reasoning','Apna reasoning check karo')+'</summary><div>'+paired(w.answer)+'</div></details><h3>'+local('Read alongside this week','Is week ki reading')+'</h3>'+refs(w.refs)+'<div class="wrapup">'+(n>1?'<a class="secondary" href="#week/'+(n-1)+'">← '+local('Week','Week')+' '+pad(n-1)+'</a>':'<span></span>')+(n<36?'<a class="secondary" href="#week/'+(n+1)+'">'+local('Preview week','Week preview')+' '+pad(n+1)+' →</a>':'<a class="primary" href="#cases">'+local('Open casebook','Casebook kholo')+' →</a>')+'</div>';
+ (n<=8?'<p><a class="secondary" href="#foundations">'+local('Open detailed category notes','Detailed category notes kholo')+' →</a></p>':'')+(n===19?capacity():'')+'<section class="sectioncontent card"><h3>'+local('Try it','Khud karo')+'</h3><p>'+paired(w.task)+'</p>'+(sim?'<a href="#sim/'+sim.id+'">'+local('Open the interactive trace','Interactive trace kholo')+' →</a>':'')+'</section><details class="check"><summary>'+local('Check your reasoning','Apna reasoning check karo')+'</summary><div>'+paired(w.answer)+'</div></details><h3>'+local('Read alongside this week','Is week ki reading')+'</h3>'+refs(w.refs)+'<div class="wrapup">'+(n>1?'<a class="secondary" href="#week/'+(n-1)+'">← '+local('Week','Week')+' '+pad(n-1)+'</a>':'<span></span>')+(n<36?'<a class="secondary" href="#week/'+(n+1)+'">'+local('Preview week','Week preview')+' '+pad(n+1)+' →</a>':'<a class="primary" href="#cases">'+local('Open casebook','Casebook kholo')+' →</a>')+'</div>';
 }
 function start(){
  const cards=course.start.map((s,i)=>'<article class="card"><div class="kicker">'+local('Practice in week','Practice week')+' '+esc(s.week)+'</div><h3>'+esc(s.title)+'</h3><p>'+paired(s.learn)+'</p><div class="rule"></div><p><span class="topic">'+local('Readiness check. ','Khud ko test karo. ')+'</span>'+paired(s.test)+'</p>'+refs(s.refs)+'</article>').join('');
@@ -79,10 +107,11 @@ function render(reset=true,scroll=true){
  document.getElementById('en').setAttribute('aria-pressed',String(!language));document.getElementById('hi').setAttribute('aria-pressed',String(!!language));
  document.getElementById('nav').innerHTML=Object.entries(sections).map(([id,name])=>'<a href="#'+id+'" '+(id===active?'aria-current="page"':'')+'>'+paired(name)+'</a>').join('');
  let html,sim;
- if(page==='week' && course.weeks[Number(arg)-1])html=week(Number(arg));
+ if(page==='foundations')html=foundations(arg);
+ else if(page==='week' && course.weeks[Number(arg)-1])html=week(Number(arg));
  else if(page==='start')html=start();else if(page==='cases')html=casebook();else if(page==='advanced')html=advanced();else if(page==='sources')html=sources();
  else if(page==='sim'){sim=course.sims.find(s=>s.id===Number(arg))||course.sims[0];html=simPage(sim);}else html=roadmap();
- content.innerHTML=html;if(sim)wireSim(sim);if(document.getElementById('peak'))wireCapacity();if(scroll)window.scrollTo(0,0);
+ content.innerHTML=html;if(page==='foundations' && foundationQuestions[arg])wireFoundationQuiz(arg);if(sim)wireSim(sim);if(document.getElementById('peak'))wireCapacity();if(scroll)window.scrollTo(0,0);
 }
 for(const [i,id] of ['en','hi'].entries())document.getElementById(id).onclick=()=>{language=i;try{localStorage.setItem('atlas-language',i?'hi':'en');}catch{}render(false,false);};
 window.addEventListener('hashchange',()=>{render();content.focus({preventScroll:true});});render();
