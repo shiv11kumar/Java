@@ -1,0 +1,81 @@
+01|Scope of a Java lock|Ek Java lock ki boundary|4|Caller A,Map A,Map B,Caller B
+Shared map|Ek hi map
+0>1|putIfAbsent(S7,A)|A asks the shared map to insert S7 only if absent.|A shared map mein S7 khaali ho tabhi entry daalta hai.
+1>0|inserted|There was no entry. A owns S7 in this JVM.|Pehle entry nahi thi. Is JVM mein A owner bana.
+3>1|putIfAbsent(S7,B)|B targets the same map, even though both callers were ready together.|B bhi usi map mein gaya, chahe dono callers saath ready the.
+1>3|existing owner A|B receives the existing owner. One mapping exists.|B ko purana owner A mila. Sirf ek mapping hai.
+Separate maps|Alag JVM maps
+0>1|putIfAbsent(S7,A)|A inserts into the map on server 1.|A server 1 ke map mein entry daalta hai.
+3>2|putIfAbsent(S7,B)|B inserts into the independent map on server 2.|B server 2 ke alag map mein entry daalta hai.
+1>0|accepted A|Server 1 reports that A won.|Server 1 ne A ko winner bataya.
+2>3|accepted B|Server 2 also reports success. Local atomicity leaves two claims across servers.|Server 2 ne B ko bhi winner bola. Dono servers mila kar do claims ho gaye.
+
+02|Two sessions, one slot|Do sessions, ek slot|5|Session A,Unique index,Session B
+A commits|A commit karta hai
+0>1|INSERT A|A inserts tenant T, slot S7 in an open transaction.|A khuli transaction mein T ka S7 insert karta hai.
+2>1|INSERT B waits|B targets the same unique key. The database waits for A's outcome.|B bhi wahi key maangta hai. DB A ke transaction ke result tak wait karta hai.
+0>1|COMMIT A|A's claim becomes durable at commit under the lab's ordinary commit settings.|A ke commit hone par uska claim save ho gaya.
+1>2|zero rows|B's ON CONFLICT DO NOTHING returns no row. The API can report a conflict.|B ko zero rows mili. API slot occupied bata sakti hai.
+A rolls back|A rollback karta hai
+0>1|INSERT A|A's tentative insert holds the competing key.|A ki tentative entry ke kaaran doosri request rukti hai.
+2>1|INSERT B waits|B waits on the same tenant and slot.|B same tenant aur slot ke liye wait kar raha hai.
+0>1|ROLLBACK A|A abandons the transaction, removing its tentative row.|A rollback karta hai. Uski row hat jaati hai.
+1>2|B may insert|B's insert returns its row. B must commit to keep it. Equal wall-clock times do not pick the winner.|B ki row return hui. Use commit karne par claim bachega. Clock dono ki same ho sakti hai.
+
+03|Cache-aside and freshness|Cache mein purana jawab|23|Reader,Cache,Primary,Buyer
+Cold then warm|Pehle miss phir hit
+0>1|GET S7|The reader looks up S7. This cache starts empty.|Reader S7 maangta hai. Cache abhi khaali hai.
+0>2|read after miss|The application reads FREE from the primary after the miss.|Miss ke baad app ko primary se FREE milta hai.
+0>1|fill FREE|The application caches FREE with a finite lifetime.|App FREE ko expiry ke saath cache karti hai.
+1>0|warm hit|A later read returns FREE from cache with no database read.|Agli read ko FREE seedha cache se milta hai.
+Stale availability|Purani availability
+0>1|cache FREE|A prior read has cached FREE.|Pehle ki read ne FREE cache kar rakha hai.
+3>2|reserve S7|A buyer commits the claim. Invalidation has not reached the cache.|Buyer ka claim commit hua. Cache ko abhi update nahi mila.
+1>0|still FREE|The next reader sees a stale green badge.|Agla reader purana green badge dekhta hai.
+0>2|reserve: conflict|The primary already owns the claim. The new reservation fails safely.|Primary mein slot liya ja chuka hai. Nayi reservation reject hoti hai.
+
+04|Message redelivery|Ek event dobara aaya|24|Broker,Worker,Inbox + total
+Acknowledged|Ack mil gayi
+0>1|deliver E7|The broker delivers event E7 with delta +1.|Broker E7 bhejta hai, jis se count 1 badhega.
+1>2|E7 and +1|The worker records E7 and increments the local count atomically.|Worker E7 aur count ka update saath commit karta hai.
+1>0|ack|Acknowledgement advances this consumer's progress. The local count is 1.|Ack se is consumer ki progress badhti hai. Local count 1 hai.
+Lost acknowledgement|Ack kho gayi
+0>1|deliver E7|The worker receives E7 for the first time.|Worker ko pehli baar E7 milta hai.
+1>2|E7 and +1|Inbox and local total commit together. The worker stops before acknowledgement.|Inbox aur total saath commit hue. Ack se pehle worker ruk gaya.
+0>1|deliver E7 again|The broker redelivers to a recovered worker.|Broker recovered worker ko E7 dobara bhejta hai.
+1>2|E7 exists: skip|The unique inbox ID suppresses the repeated local increment. An external email has a separate guarantee.|Inbox mein E7 pehle se hai. Count 1 hi rehta hai. External email ka rule alag hai.
+1>0|ack replay|The replay is acknowledged after checking the committed outcome.|Committed result dekhkar replay ki ack bhejte hain.
+
+05|Raft majority|Raft mein majority|25|Client,Leader,Other voters
+Three reachable|Teen voters connected
+0>1|write X|Assume a five-voter group and a current-term entry on a valid leader.|Paanch voters hain. Valid leader current term ki entry likhta hai.
+1>2|replicate X|The leader sends the entry to two reachable followers with compatible logs.|Leader do reachable followers ko matching history ke saath entry bhejta hai.
+2>1|two durable acks|Leader plus two followers form a majority of three.|Leader aur do followers mila kar teen ki majority bani.
+1>0|committed|The leader may advance commit and respond after applying the entry.|Leader commit aage badha kar entry apply karta hai aur reply de sakta hai.
+Two reachable|Sirf do connected
+0>1|write X|The old leader is now on the two-voter side of a 2–3 network split.|Purana leader network split mein do-voter side par hai.
+1>2|one follower|It can reach only one other voter in the five-voter configuration.|Usko paanch mein se apne alawa ek hi voter milta hai.
+2>1|one durable ack|Two copies fall short of three. This side cannot commit the new entry.|Do copies hain, teen chahiye. Is side par nayi entry commit nahi ho sakti.
+1>0|no success|The client can time out. The majority side may elect a leader; recovery follows Raft's log rules.|Client ka timeout ho sakta hai. Badi side leader chun sakti hai. Recovery log ke rules se hogi.
+
+06|The transactional outbox|Booking aur event ka rishta|34|Client,Booking DB,Relay,Broker
+Dual-write gap|Do alag writes
+0>1|commit booking|The booking transaction completes. This design stores no pending event.|Booking commit hui. Is design mein pending event save nahi hua.
+0>3|publish fails|The process stops before publication completes.|Publish pura hone se pehle process ruk gaya.
+1>0|booking exists|The booking exists. Without another recovery mechanism there is no durable work item to publish.|Booking hai. Alag recovery na ho toh event bhejne ka durable record nahi hai.
+Durable intent|Event saath save hua
+0>1|booking + E7|One database transaction stores both booking and outbox event E7.|Booking aur E7 ek hi database transaction mein save hue.
+2>1|read pending E7|After recovery the relay can discover the pending event.|Recovery ke baad relay pending E7 dhoondh leta hai.
+2>3|publish E7|The broker accepts E7. A crash before marking sent can lead to repeat publication.|Broker ne E7 liya. Sent mark se pehle crash hua toh E7 phir publish ho sakta hai.
+2>1|mark sent|After confirmed publication the relay records progress. Deduplicate downstream by event ID.|Publish confirm hone par relay progress save kare. Consumer event ID se duplicates pehchane.
+
+07|Replica freshness|Replica kitna fresh hai?|21|Buyer,Primary,Replica
+Read the replica|Replica se padho
+0>1|update status|The primary commits CONFIRMED; the replica still holds PENDING.|Primary par CONFIRMED commit hua, replica pe abhi PENDING hai.
+0>2|read status|The next request goes to the replica before replay catches up.|Agli request replay se pehle replica par gayi.
+2>0|PENDING|The user sees their previous state despite a successful write.|Write success thi par user ko apni purani state dikhi.
+1>2|replay commit|Replication later updates the replica. Lag is a time-varying quantity.|Baad mein replay se replica update hota hai. Lag badal sakta hai.
+Read your write|Apni write turant dekho
+0>1|update status|The primary commits CONFIRMED.|Primary par CONFIRMED commit hua.
+0>1|critical follow-up|The confirmation screen routes its critical follow-up read to the current primary, assuming no failover in this trace.|Is trace mein failover nahi hai. Confirmation screen follow-up read current primary par bhejti hai.
+1>0|CONFIRMED|The reader sees its committed value. Other traffic can still use replicas.|Reader ko committed value milti hai. Baaki reads replica use kar sakti hain.

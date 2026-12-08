@@ -1,0 +1,323 @@
+01 | Java values and collections
+Which key finds the same appointment tomorrow? | Kal wahi appointment kis key se milegi?
+A map associates a key with a value. Equality and a stable hash determine whether a lookup finds an existing entry. | Map mein key se value milti hai. Do alag Java objects ek hi slot bata sakte hain, agar unki equality ek jaisi ho.
+Use a record SlotKey(tenant, slot). Two independently parsed keys with the same fields must retrieve one booking. Choose a List when duplicate entries and their order matter. | Do requests se bane SlotKey objects ke fields same hon, toh ek hi booking milni chahiye. Waiting list mein order aur duplicates chahiye, isliye List fit hai.
+Compile a tiny class, inspect its bytecode, then test equal keys, different tenants and an empty map. | Class compile karo, bytecode dekho, phir equal keys, alag tenants aur khaali map test karo.
+A HashMap has expected constant-time lookup with well-distributed hashes. Mutating equality fields after insertion can make entries unreachable by lookup. | Aam taur pe lookup tez hai. Key ke equality wale fields badal diye toh purani entry dhoondhna mushkil ho sakta hai.
+Parsed key A>lookup>Slot map;Parsed key B>equal fields>Slot map;Slot map>returns>Booking 17
+java records
+
+02 | Contracts, exceptions and immutable values
+Can a confirmed price change after checkout? | Checkout ke baad confirmed price badal sakta hai?
+An immutable value keeps its observed state after construction. An exception communicates a failure across a call boundary. | Immutable value banne ke baad uski state stable rehti hai. Invalid input pe caller ko saaf failure milta hai.
+A receipt stores amount in minor units and currency. A mutable list of items must be copied, and its elements must also be safe to share. | Receipt mein paise aur currency rakho. Sirf list copy karne se mutable item ka price freeze nahi hota.
+Change the caller's input list after issuing a receipt. Test negative totals and unsupported currencies. | Receipt ke baad caller ki list badlo. Negative total aur unknown currency ke tests likho.
+Reject invalid money on creation. A defensive copy has a cost, but localizes the guarantee that yesterday's receipt stays reproducible. | Invalid amount shuru mein roko. Copy ki cost hai, par kal ka bill aaj bhi wahi rahega.
+Caller list>copy>Receipt items;Validated money>freeze>Receipt items;Receipt items>sum>Receipt total
+java records
+
+03 | Data structures and cost
+Which waiting request should the scheduler take next? | Scheduler agli request kaise chune?
+A queue preserves arrival order. A heap exposes the minimum or maximum key while supporting efficient insertion and removal. | Queue mein pehle aaya pehle nikla. Heap mein priority jeetti hai, isliye tie ka rule bhi likhna padta hai.
+For jobs (priority, arrival number), serve urgent first and break ties by the smaller arrival number. A graph suits dependencies such as resize before publish. | Urgent job pehle lo aur equal priority par purana job chuno. Resize se pehle publish na ho, iske liye dependency graph banao.
+Trace five jobs through a queue and a heap. Draw a dependency cycle, then explain why a topological order cannot exist. | Paanch jobs dono structures se chalao. Ek cycle banao aur dikhao ki koi valid pehla step kyun nahi hai.
+Heap insertion/removal is O(log n). Continuous urgent work can starve normal jobs. Aging changes that policy. | Heap se insert aur remove O(log n) hai. Urgent jobs aate rahe toh normal jobs ruk jayenge. Wait time ko priority mein jod sakte ho.
+Incoming jobs>arrival order>FIFO queue;Incoming jobs>priority and tie>Heap;Heap>selected job>Worker;FIFO queue>oldest job>Worker
+java
+
+04 | Threads and atomic changes
+What if both threads read FREE? | Dono threads ne FREE padh liya toh?
+Atomicity makes a change appear indivisible to competing operations. Visibility tells another thread which writes it can observe. | Latest value dikhna aur check ke saath update ek hi kadam mein hona do alag guarantees hain.
+Two threads can both pass an availability check before either writes. ConcurrentHashMap.putIfAbsent can choose one owner for one key inside one JVM. | Dono check ke beech ghus sakte hain. Ek JVM mein putIfAbsent slot ki ownership ek atomic operation mein tay karta hai.
+Use a start latch in the Java lab. Capture both results. Repeat with two independent maps and explain the change in scope. | Java lab mein dono ko latch se chhodo. Dono results dekho. Ab do alag maps bana kar scope samjhao.
+A JVM lock protects participants using the same lock. A second server needs a shared arbitration point. | Ek lock tabhi kaam karta hai jab sab wahi lock use karein. Do servers ke liye shared faisla chahiye.
+Thread A>claim>Atomic map;Thread B>claim>Atomic map;Atomic map>one owner>Slot S7
+threads
+
+05 | SQL, keys and transactions
+Where does a database decide who booked the slot? | Database mein slot ka faisla kahan hota hai?
+A unique constraint rules out duplicate key values. A transaction groups related changes into one commit or rollback. | Unique key same tenant-slot ki do rows rok deti hai. Transaction mein booking aur usse juda kaam saath commit ho sakta hai.
+For fixed slots, make tenant_id and slot_id non-null and jointly unique. Two inserts can contend even when their client timestamps match exactly. | Fixed slots ke liye tenant aur slot ki joint key rakho. Dono clocks same time batayen tab bhi database key par faisla kar sakta hai.
+Use the two-session SQL lab. Pause before the first COMMIT, then compare what the second session returns on commit versus rollback. | SQL lab mein pehla COMMIT roko. Commit aur rollback ke baad doosre session ka result compare karo.
+A losing INSERT ... ON CONFLICT DO NOTHING returns zero rows. If the first writer rolls back, the waiting insert can win. | Pehle writer ne commit kiya toh doosre ko zero rows. Rollback kiya toh wait karne wala slot le sakta hai.
+Session A>insert S7>Unique key;Session B>insert S7>Unique key;Unique key>commit>One booking;Unique key>conflict>No row returned
+pgkeys isolation
+
+06 | Networks and request budgets
+What uses up 300 ms before application code runs? | App code se pehle 300 ms kahan ja sakte hain?
+DNS resolves a name. TCP establishes a byte stream. TLS authenticates the server and protects traffic. HTTP describes request and response semantics. | Naam se address, phir connection aur trust establish hota hai. Uske baad application request samajhti hai.
+Trace a cold HTTPS request over TCP and compare a reused connection. A slow name lookup can consume a caller's budget before the application logs a request. | Naye connection aur reused connection ka timing dekho. DNS slow hua toh app log aane se pehle deadline khatam ho sakti hai.
+Use curl -w with time_namelookup, time_connect, time_appconnect and time_total on a permitted test endpoint. Record cumulative timestamps. | Apne test endpoint par curl timings lo. Cumulative numbers ka difference lekar har phase ka estimate banao.
+Connection reuse may skip new setup. A timeout means the caller stopped waiting. The server might still have committed the operation. | Connection reuse setup bacha sakta hai. Caller ne wait chhoda, phir bhi server ne kaam pura kiya ho sakta hai.
+Client>resolve>DNS;DNS>address>Client;Client>TLS over TCP>Endpoint;Endpoint>HTTP response>Client
+http retries
+
+07 | Spring boundaries and HTTP APIs
+Which layer owns the decision to book? | Booking ka decision kis layer mein rahega?
+A controller translates HTTP, an application service coordinates a use case, and a repository provides a storage boundary. | Controller web ki baat samajhta hai, service kaam jodti hai, repository storage se baat karti hai.
+POST /bookings validates input, calls reserve and maps an occupied slot to 409. Return 201 only after the transaction commits. | Galat request ko pehle roko. Slot occupied ho toh 409, booking commit ho jaaye toh 201 bhejo.
+Sketch request and error payloads. Write one controller test for invalid input and one real database test for a conflict. | Request aur error JSON likho. Validation ka controller test aur conflict ka DB test alag chalao.
+Put the transaction around the use case. Sending an irreversible notification inside that transaction can leave external state inconsistent after rollback. | Transaction ki boundary use case par rakho. Rollback ke baad bheja hua message wapas nahi aata.
+HTTP request>parse>Controller;Controller>command>Booking service;Booking service>store>Repository;Controller>201 or 409>HTTP caller
+spring repo http
+
+08 | Evidence with unit and integration tests
+Can a green mock test prove uniqueness? | Kya green mock test duplicate booking rokna prove karta hai?
+A unit test exercises a small unit in isolation. An integration test exercises the real contract where components meet. | Unit test ek rule ko alag dekhta hai. Integration test actual database ya HTTP boundary ka behaviour dikhata hai.
+A fake repository can implement any conflict behavior. The production constraint needs two database sessions and a count after both finish. | Fake repository jo chaho woh return kar sakti hai. Real guarantee ke liye do DB sessions ke baad final row count dekho.
+Write a JUnit parameterized test for invalid slot IDs. Run the SQL conflict exercise and capture both outputs alongside the test. | Alag invalid IDs par ek parameterized test chalao. SQL conflict ke dono outputs bhi evidence mein rakho.
+A deterministic failing test is a better regression signal than sleep-based timing. Start latches coordinate contenders; final assertions check the invariant. | Sleep pe bharosa karoge toh test kabhi chalega kabhi nahi. Latch se start coordinate karo aur final state assert karo.
+Domain rule>unit test>Fast feedback;Database contract>integration test>Real constraint;Fast feedback>combine>Evidence;Real constraint>combine>Evidence
+junit pgkeys
+
+09 | Domain model and UML
+Who owns a parking ticket after entry? | Entry ke baad ticket ki zimmedari kiski hai?
+An entity has identity over time. A value object is defined by its contents. Model relationships and the lifetime of each object before choosing classes. | Ticket badalta hai phir bhi wahi ticket hai. Money ko amount aur currency define karte hain.
+A ticket points to one bay and one vehicle. The exit use case closes that ticket once and calculates a price from the recorded entry time. | Ek ticket ek bay aur vehicle ko jodta hai. Exit par recorded entry se price nikalo aur ticket sirf ek baar close karo.
+Draw a class diagram with cardinalities and a sequence for repeated exit. Specify the public method's return on the second call. | Class diagram mein counts likho. Do baar exit call ka sequence banao aur doosri call ka result tay karo.
+Let Ticket own OPEN to CLOSED. A pricing policy computes a value; a repository stores the completed change. | OPEN se CLOSED ka rule Ticket rakhe. Price policy hisaab kare aur repository badlav save kare.
+Vehicle>one active ticket>Ticket;Ticket>one bay>Parking bay;Exit service>close>Ticket;Exit service>quote>Pricing policy
+java repo
+
+10 | SOLID and composition
+What changes when a night tariff arrives? | Night tariff aaye toh kya badlega?
+Dependency inversion points business code at a contract. Substitution requires every implementation to honor the same observable behavior. | Service ko interface pata hai. Har nayi policy ko interface ka matlab aur promises nibhaane hain.
+A FeePolicy accepts a duration and returns nonnegative money. Night pricing changes a policy; receipt persistence belongs elsewhere. | FeePolicy time lekar nonnegative amount de. Night pricing mein rule badlega, receipt save karne ka code alag rahega.
+Extract a policy after adding a second tariff. Run the same contract tests for both, including zero duration and invalid input. | Doosra tariff aane par policy nikalo. Dono par same contract tests chalao, zero aur invalid duration bhi do.
+One interface buys independent change only if its contract is stable. A policy needing hidden caller state signals the contract needs revision. | Interface tabhi madad karta hai jab contract stable ho. Hidden state maangne wali policy boundary ki kami dikhati hai.
+Checkout>depends on>Fee policy;Day rate>implements>Fee policy;Night rate>implements>Fee policy
+strategy java
+
+11 | Construction, factories and builders
+How should callers construct a valid pass? | Caller valid pass kaise banaye?
+A factory selects a concrete type. A builder collects construction parameters and validates their combination before returning an object. | Factory tay karti hai kaunsa type banega. Builder options jod kar final combination validate karta hai.
+A day pass needs an expiry; a monthly pass also requires an account. Use named constructors while there are only two clear variants. | Day pass mein expiry, monthly mein account bhi chahiye. Do clear variants ke liye named constructors kaafi hain.
+Implement both pass types. Add an optional vehicle limit, then compare constructor and builder call sites. Test impossible combinations. | Dono pass banao, optional vehicle limit jodo. Invalid combinations aur callers ki readability compare karo.
+Put validation on every public creation path. A builder that bypasses checks reintroduces invalid states. | Har public creation path par validation rakho. Builder se rule skip hua toh invalid pass phir ban jayega.
+Day request>select>Pass factory;Monthly request>select>Pass factory;Pass factory>validate>Valid pass
+java patterns
+
+12 | Adapter, decorator and facade
+Can a second delivery provider fit the same contract? | Doosra delivery provider wahi contract kaise nibhaye?
+An adapter translates interfaces. A decorator wraps an existing interface to add behavior. A facade offers one entry point for a use case. | Adapter doosri API ki boli badalta hai. Decorator wahi interface rakhkar extra kaam karta hai. Facade caller ka kaam simple karta hai.
+Map provider status PENDING to accepted, not delivered. A metrics decorator times the call while preserving its result and exceptions. | Provider ka PENDING matlab request accept hui. Delivery confirm kehne se galat receipt banegi. Metrics wrapper status ko jaisa hai waisa rakhe.
+Write two adapter contract tests for pending and rejected messages. Wrap the adapter and check the same outputs. | Pending aur rejected ke contract tests likho. Wrapper laga kar dono outputs dobara verify karo.
+Translate only what the provider can prove. Keep provider-specific diagnostics in the adapter for support. | Provider jitna confirm kare utna hi map karo. Provider ke original diagnostics support ke liye adapter mein rakho.
+Notify facade>send>Metrics wrapper;Metrics wrapper>forward>Provider adapter;Provider adapter>translate>Provider API
+patterns java
+
+13 | State machines and events
+Can an expired hold become a sale? | Expired hold ko sale banana allowed hai?
+A state machine enumerates valid transitions. A state change can emit an event describing a fact that already happened. | State machine batati hai kaunsi move legal hai. Event batata hai ki transition ho chuka hai.
+A seat is FREE, HELD or SOLD. Only an unexpired hold owned by the buyer may confirm. Define the equality boundary: now equal to expiry is expired. | Seat FREE, HELD ya SOLD hai. Hold jis buyer ka hai wahi expiry se pehle confirm kare. Bilkul expiry par hold khatam samjho.
+Use an injected clock and write a transition table. Test one instant before, exactly at and one instant after expiry. | Fake clock se expiry se pehle, bilkul waqt par aur ek instant baad wale tests chalao.
+Resolve confirm and expiry using one atomic check/update. Publishing SeatSold before commit could announce a sale that disappears. | Confirm aur expire ko ek atomic decision banao. Commit se pehle event bheja toh rollback ke baad jhoothi sale dikhegi.
+Free>hold>Held;Held>confirm before expiry>Sold;Held>expire or cancel>Free
+java outbox
+
+14 | Aggregates and ports
+Which objects must change together? | Kaunsi cheezein ek saath badalni chahiye?
+An aggregate is a consistency boundary. A port describes what the application needs from an external dependency. | Aggregate ke andar ka rule ek operation ke end par sahi hona chahiye. Port batata hai app ko bahar se kya chahiye.
+A booking can own status and cancellation reason. A notification provider sits beyond that boundary; it may be unavailable after the booking commits. | Booking status aur cancel reason saath rakhe. Notification service band ho toh bhi committed booking ki sachchai alag hai.
+Draw two boundaries and trace a cancellation when the provider is offline. Write the state a user should see immediately. | Do boundaries banao. Provider offline ho tab cancel karke dekho ki user ko turant kya dikhna chahiye.
+Store cancellation and the intent to notify together. Deliver later and show the delivery state separately. | Cancellation aur bhejne ka iraada saath save karo. Actual delivery baad mein ho aur uska status alag dikhe.
+Cancel command>validate>Booking aggregate;Booking aggregate>one transaction>Booking and outbox;Booking and outbox>relay>Notification port
+repo outbox
+
+15 | Concurrent components and rate limits
+Can two callers spend the last token? | Aakhri token do callers ko mil sakta hai?
+A token bucket has a refill rate and a burst capacity. Refill, availability check and debit must appear atomic for a shared bucket. | Bucket mein tokens bharte hain. Refill, check aur token kaatna milkar ek atomic decision hona chahiye.
+Capacity 3, refill 1/s. At time zero four requests arrive together. Three pass. One second later one more can pass if no one else used it. | Capacity 3 hai. Chaar calls saath aayi toh teen accept hongi. Ek second baad ek token wapas milega.
+Inject a monotonic clock. Test burst, refill cap and simultaneous spending. Compare one bucket per JVM with one shared quota. | Fake monotonic clock se burst aur refill cap test karo. Do JVM mein alag buckets ka total quota gino.
+Two independent full buckets can admit six. A global exact quota adds coordination; distributing allowances makes the bound a design choice. | Do full buckets chhe calls le sakte hain. Global exact limit mein coordination ka kharcha aata hai.
+Calls>refill and check>Token bucket;Token bucket>tokens available>Admit;Token bucket>empty>Reject
+threads retries
+
+16 | Timed machine coding
+Can a dispatcher make a repeatable decision? | Dispatcher ka decision dobara same aa sakta hai?
+A deterministic policy returns the same decision for the same inputs, including an explicit tie-breaker. | Inputs same hon toh result bhi same ho. Tie mein kaun jeetega pehle likho.
+Two idle lifts are equally far from floor 5. Pick the smaller lift ID. Keep the selection policy separate from moving an assigned lift. | Do lifts floor 5 se barabar door hain. Chhoti ID wali lo. Lift chunna aur lift chalana alag zimmedari hain.
+In 60 minutes implement request, assign and complete. Include no available lifts, duplicate requests and equal-distance tests. | 60 minute mein request, assign aur complete banao. Khaali fleet, duplicate aur tie tests zaroor rakho.
+A nearest-lift heuristic can starve remote floors. Record a request trace where an age-based policy would behave differently. | Nearest policy door ke floors ko wait kara sakti hai. Aisi trace dikhao jahan wait time jodne se decision badle.
+Floor request>score>Assignment policy;Lift snapshots>score>Assignment policy;Assignment policy>tie by ID>Assigned lift
+strategy junit
+
+17 | Money and reservation holds
+How can a refund happen once after a retry? | Retry par refund do baar kaise rukega?
+An idempotent operation has the same intended effect across repeated equivalent requests. Money must carry a currency and a defined unit. | Wahi request repeat ho toh paisa ek baar hi move ho. Amount ke saath currency aur unit saaf rakho.
+Refund 500 minor units for payment P under key K. Reusing K with 700 is a different intent. Reject that mismatch. | P ke 500 paise refund ke liye K use hua. K ke saath 700 aaye toh ise purani request mat maano.
+Design a ledger with immutable entries and a tenant-scoped request key. Test duplicate, changed payload and refund exceeding captured funds. | Append-only ledger aur tenant-scoped key banao. Duplicate, badla amount aur extra refund test karo.
+Store request fingerprint, ledger update and result in one local transaction. External refunds require provider cooperation and reconciliation. | Fingerprint, ledger update aur result saath commit karo. Provider par refund ke liye alag reconciliation chahiye.
+Refund request>check>Request record;Request record>first intent>Ledger entry;Request record>same intent>Stored result;Request record>different intent>Reject
+idempotency pgkeys
+
+18 | Defend the LLD
+What breaks if the product adds cancellation? | Cancellation add karne se design mein kahan farq padega?
+A design defense connects each requirement to an owner, a contract and a test that can disprove the design. | Har rule ke liye batao kaun zimmedar hai, caller ka promise kya hai aur kaunsa test use galat sabit kar sakta hai.
+Start with a ticket that can only be booked. Add cancellation before cutoff and preserve a history of prior owners when the slot reopens. | Pehle sirf booking thi. Ab cutoff se pehle cancel aur slot reopen chahiye. Purane owner ki history bhi bache.
+Submit a class model, a sequence, executable Java and one change diff. Defend the exact-cutoff rule in a 10-minute review. | Class model, sequence, Java tests aur change diff do. 10 minute mein exact cutoff ka decision defend karo.
+Separate the active slot claim from booking history. A uniqueness rule on every historical booking would prevent a legitimate rebooking. | Active claim alag rakho, history alag. Har purani booking par unique slot lagaya toh nayi booking block hogi.
+Booking service>owns>Booking history;Booking service>acquire or release>Active claim;Cutoff policy>permits>Booking service
+pgkeys c4 junit
+
+19 | Workload and capacity estimates
+How large is a million reads a day? | Das lakh reads roz ka peak kitna hoga?
+Throughput counts work per unit time. Latency measures elapsed time for one operation. A percentile describes an observed distribution. | Throughput matlab kitna kaam hua. Latency matlab ek request ko kitna waqt laga. p95 par lagbhag 95 pratishat samples us limit ke andar hote hain.
+Assume 864,000 reads/day: 10/s on average. A 12× peak is 120/s. At 2 kB per response that is 240 kB/s of peak payload, before overhead. | 8.64 lakh reads ko 86,400 seconds se baanto. Average 10/s, peak 120/s. Har reply 2 kB ho toh 240 kB/s payload hua.
+Build a sizing sheet for a short-link service. Estimate writes, redirect reads, retention and bandwidth. Double just the peak factor and explain which numbers move. | Short-link ke writes, redirects aur retention ka hisaab likho. Sirf peak factor double karke dekho kya badla.
+Peak factor is an assumption to test. With a steady average of 120/s and mean time 0.2 s in the same boundary, mean in-flight work is about 24. | Peak ka multiplier maan kar chale ho. Usi boundary par steady 120/s aur mean 0.2 s ho toh average 24 requests saath chal rahi hongi.
+Daily requests>divide by seconds>Average RPS;Average RPS>busy interval>Peak RPS;Peak RPS>response size>Bandwidth;Peak RPS>service time>In-flight work
+slo load
+
+20 | Edge routing and API protocols
+Which connection carries live status updates? | Live status ke liye kaunsi connection use karein?
+A reverse proxy routes traffic to origins. A CDN caches content near users. SSE is a server-to-client stream; WebSocket supports two-way messages. | Proxy sahi server tak le jaata hai. CDN paas ki copy de sakta hai. SSE mein server updates bhejta hai, WebSocket dono taraf baat kar sakta hai.
+Cache a public poster at the edge. Route private booking calls to the API. A progress screen that only receives events can use SSE with a reconnect cursor. | Public poster edge se do, private booking API par bhejo. Progress sirf dekhna hai toh SSE aur resume cursor kaafi ho sakte hain.
+Draw cold and warm paths. Compare REST, gRPC and WebSocket for one internal call and one browser client. Assign a 400 ms end-to-end deadline. | Cold aur warm paths banao. Browser aur internal caller ke liye protocol chuno. 400 ms budget ko hops mein baanto.
+L4 balances connections; L7 routing can use HTTP fields. A long-lived connection still needs heartbeat, reconnection and state recovery decisions. | L4 connection dekhta hai, L7 HTTP fields padh sakta hai. Long-lived connection tootne par resume ka plan chahiye.
+Browser>public asset>CDN;CDN>cache miss>Object origin;Browser>private API>Reverse proxy;Reverse proxy>route>Booking API
+http c4 sse
+
+21 | Query plans and replication lag
+Why does a user see the old booking after a save? | Save ke turant baad purani booking kyun dikhti hai?
+An index narrows a search path. Replication copies changes to another node and may expose older state while replay catches up. | Index kam rows dhoondhne mein madad karta hai. Replica ko naya commit milne tak purani state dikh sakti hai.
+Query by tenant and start time. Compare an index on (tenant_id, starts_at) with one on starts_at alone for a narrow tenant time range. | Tenant aur time range se search karo. Dono indexes ka plan dekho. Query aur data distribution se winner badal sakta hai.
+Capture EXPLAIN (ANALYZE, BUFFERS) on a synthetic SELECT. Trace a read just after a write and select a read-your-writes policy. | Synthetic SELECT ka actual plan lo. Write ke turant baad read kahan bhejna hai, woh rule likho.
+A small table can favor a sequential scan. Route critical confirmation reads to the primary or wait for a verified replay position. | Chhoti table par sequential scan sasta ho sakta hai. Confirmation primary se do ya replica ke commit tak pahunchne ka proof lo.
+Write>commit>Primary;Primary>async replay>Replica;Confirmation>fresh read>Primary;Catalog>tolerate lag>Replica
+explain index isolation
+
+22 | Storage engines and shard keys
+Where should a large original image live? | Badi original image kahan rakhein?
+Select storage by access pattern. Sharding assigns keys to partitions; a skewed key can concentrate load even with many shards. | Data kaise padha aur likha jayega, usse store chuno. Galat shard key par saara load ek jagah aa sakta hai.
+Store image bytes in object storage, metadata in SQL and searchable terms in a derived index. Search results may lag the upload confirmation. | Image bytes object store mein, ownership SQL mein aur search ka index alag. Upload ke turant baad search late ho sakta hai.
+Compare relational, key-value, document, wide-column and search stores for three queries. Simulate one tenant generating 60% of writes. | Teen queries ke liye stores compare karo. Ek tenant ko 60 pratishat traffic dekar shard skew gino.
+Hashing distributes many independent keys; hashing only tenant ID keeps one hot tenant together. Bucketing spreads it but makes tenant scans fan out. | Sirf tenant ID hash karoge toh bada tenant ek shard par hi rahega. Buckets load baantenge par reads ko kai jagah jaana padega.
+Upload>binary>Object store;Upload>ownership>Metadata DB;Metadata DB>change feed>Search index;Search query>terms>Search index
+dynamo explain
+
+23 | Cache freshness and stampedes
+Can a green availability badge promise a seat? | Green badge dekhkar seat pakki hai?
+Cache-aside reads the cache first, falls back to the source on a miss and fills the cache. Freshness and write correctness are separate decisions. | Cache mein jawab mile toh jaldi dikhao. Miss ho toh source se lao. Seat dene ka final rule write path par rakho.
+A cached FREE can outlive a committed booking. Database arbitration still returns a conflict. Simultaneous cache misses can also send many reads to the origin. | Cache abhi bhi FREE dikha sakta hai. DB booking ko rokega. Sab keys saath expire hui toh bahut reads origin par girengi.
+Play the cache animation. Compare a cold miss, warm hit and stale hit. Sketch request coalescing and a TTL with jitter. | Animation mein cold, warm aur stale dekho. Ek hi miss ke liye requests jodna aur expiry failana draw karo.
+TTL bounds one entry's lifetime after fill under the stated policy. A stale refill can still occur after invalidation; version checks can protect a stricter freshness target. | TTL fill ke baad wali entry ki umar ginti hai. Purana read baad mein refill kare toh stale value phir aa sakti hai.
+Read>lookup>Cache;Cache>miss>Primary;Primary>fill>Cache;Reserve>check current>Primary
+cache pgkeys
+
+24 | Queues, logs and backpressure
+Why was a notification processed twice? | Ek notification do baar process kyun hui?
+A queue transfers work. A retained log allows readers to replay from offsets. An unfinished acknowledgement can cause redelivery. | Queue se kaam worker ko milta hai. Log mein offset se dobara padh sakte ho. Ack na pahunchi toh wahi kaam phir aa sakta hai.
+A worker commits inbox ID E7 and a local projection together, then crashes before ack. On redelivery the recorded ID suppresses the second local effect. | Worker ne E7 aur local update saath commit kiya, par ack se pehle crash hua. Dubara E7 aaye toh local update repeat mat karo.
+Play the redelivery animation. Size a backlog at 100 arrivals/s and 70 completions/s for 60 s. Explain per-partition ordering and a dead-letter policy. | Replay dekho. 60 second tak 100/s aaye aur 70/s nikle toh backlog nikalo. Ordering ki boundary aur failed items ka plan likho.
+Backlog grows by 1,800. Kafka orders records within a partition. An email provider needs its own deduplication guarantee for the final external effect. | Backlog 1,800 badhega. Partition ke andar order milta hai. Email ek baar hi jaye, iske liye provider ka bhi support chahiye.
+Producer>append>Partition;Partition>deliver>Worker;Worker>commit once>Inbox and projection;Worker>ack or retry>Partition
+kafka outbox
+
+25 | Partitions, consensus and transactions
+What can a minority partition safely promise? | Network split mein chhoti side kya promise kar sakti hai?
+Consensus lets nodes agree on an ordered history. Under a partition, a linearizable service may have to refuse or delay requests on one side. | Consensus mein nodes ek history par sehmat hote hain. Split mein latest value ki guarantee ke liye kuch requests ruk sakti hain.
+A five-voter Raft group splits 3–2. With a suitable leader and functioning links, three can commit a current-term entry. Two alone cannot. A majority count alone is not a complete commit protocol. | Paanch voters 3 aur 2 mein bante hain. Sahi leader aur links hon toh teen current-term entry commit kar sakte hain. Sirf do akela faisla nahi karte.
+Trace the quorum animation. Compare a single SQL transaction, an outbox and a compensating saga for a seat plus an external payment. | Animation mein majority dekho. Seat aur external payment ke liye local transaction, outbox aur saga ka failure path compare karo.
+A saga compensation is a new business action with its own failure modes. Dynamo-style quorum settings and Raft use different conflict and leadership rules. | Saga mein compensation bhi naya kaam hai, woh bhi fail ho sakta hai. Dynamo quorum aur Raft ke rules alag hain.
+Leader>replicate>Reachable voters;Leader>link down>Minority;Reachable voters>majority ack>Commit index;Minority>isolated>Wait
+raft dynamo saga
+
+26 | Reliability and observability
+Which failure will a user notice first? | User ko sabse pehle kaunsi failure dikhegi?
+An SLI measures an outcome. An SLO sets a target over a window. Traces connect operations; metrics summarize populations; logs record discrete events. | SLI actual experience ki ginti hai. SLO uska target hai. Trace request ka safar, metric trend aur log ek event dikhata hai.
+At 99.9% success over 1,000,000 eligible requests, the error budget is 1,000 failures. Define whether a valid sold-out response counts as successful service. | Das lakh eligible requests par 99.9 pratishat target ka budget 1,000 failures hai. Sold-out ka sahi jawab kaise count hoga, pehle likho.
+Add a trace ID, a user-visible success measure and a queue-age alert. Compare retry bursts with bounded backoff and jitter. | Trace ID, user success metric aur oldest-job alert banao. Ek saath retries aur jitter wali retries ke graphs compare karo.
+Layered retries multiply load. With three attempts at each of three nested layers, one initial request can generate up to 27 deepest-layer attempts. | Teen nested layers par har layer teen attempts kare toh neeche 27 calls pahunch sakti hain. Retry ownership ek layer ko do.
+User requests>measure>SLI;SLI>compare>SLO;SLO>remaining>Error budget;Error budget>guide>Release decision
+slo otel retries
+
+27 | Service boundaries and safe migration
+When is a module worth extracting? | Module ko alag service kab banayein?
+A modular monolith keeps in-process boundaries. A separate service adds independent deployment plus a network and data-ownership boundary. | Monolith mein module call local rehti hai. Service alag deploy ho sakti hai par network aur data ki nayi zimmedari aati hai.
+A slow report query may need an index or a read model before extraction. If report workloads repeatedly exhaust booking resources, independent scaling becomes measurable. | Slow report ko pehle index ya read model se dekho. Agar reports baar-baar booking ka pool bhar dein toh alag scaling ka reason hai.
+Write an ADR with a trigger. Design expand, backfill, switch reads and contract for a renamed column while two app versions coexist. | Extraction ka measurable trigger likho. Column rename mein old aur new versions saath chal sakein, isliye migration phases banao.
+Rollback stays possible while old data and readers are compatible. Validate backfill counts and sampled values before retiring the old representation. | Jab tak old format aur reader kaam karte hain rollback aasaan hai. Purana column hatane se pehle backfill verify karo.
+Old reader>uses>Old field;Dual writer>updates>Old field;Dual writer>updates>New field;New reader>uses>New field
+parallel c4
+
+28 | Tenant isolation and audit
+Can tenant B read tenant A's receipt by ID? | Tenant B ko tenant A ki receipt mil sakti hai?
+Authorization checks whether a principal may perform an action on a specific resource. Tenant context must participate in data access and cache keys. | Login ke baad bhi har resource par access ka faisla chahiye. Query aur cache key dono mein tenant ka scope rakho.
+For GET /receipts/17, derive tenant from the authenticated context. Load by (tenant, receipt_id). Two tenants can each have their own receipt 17. | Client ke bheje tenant par bharosa mat karo. Verified context se tenant lo aur receipt 17 ko usi tenant mein khojo.
+Create two synthetic tenants with the same local ID. Test list, fetch and cached reads, and verify an audit event contains actor, resource and outcome. | Do test tenants ko same local ID do. List, detail aur cache reads test karo. Audit mein actor, resource aur result dekho.
+Database row policies can add a boundary. Review owner and privileged-role behavior; prove behavior with the actual application role. | Row policy ek aur boundary hai. Owner aur privileged role ka behaviour alag ho sakta hai. App wale role se test karo.
+Verified identity>scope>API;API>tenant and id>Repository;API>tenant key>Cache;Repository>row policy>Tenant data
+auth rls
+
+29 | Deployment, load and recovery
+Will an apparently healthy release survive real traffic? | Healthy dikh rahi release peak load pe chalegi?
+A load test measures behavior under a specified workload. RPO measures tolerable data loss in time; RTO is the recovery time objective. | Load test batata hai diye hue traffic par kya hua. RPO mein kitna data-time khona acceptable hai, RTO mein kitni der mein service laani hai.
+A health endpoint can return 200 while the DB connection pool is exhausted. Separate readiness from liveness; restore a backup into an isolated database. | Health 200 ho sakta hai jab DB pool full ho. Ready aur alive alag dekho. Backup ko alag DB mein restore karke verify karo.
+Write a repeatable local or Compose run. Ramp load, record p95, failures and saturation. Compare recovery time and last restored record to stated objectives. | Local run repeatable banao. Load badhao, p95 aur failures note karo. Restore ka actual time aur last row objective se compare karo.
+A short run cannot establish a monthly SLO. Publish hardware, dataset, duration and concurrency so a second engineer can interpret the evidence. | Chhota benchmark monthly SLO prove nahi karta. Hardware, data, duration aur concurrency saath likho.
+Release>small cohort>Canary;Canary>measure>Signals;Signals>within bound>Roll forward;Signals>regression>Roll back
+load restore slo
+
+30 | Design studio: redirects, feeds, chat and media
+How does a read-heavy design change with fan-out? | Read-heavy system mein fan-out kya badalta hai?
+Fan-out pays the cost of distributing one update to many destinations. The system can pay on write, on read or with a hybrid model. | Ek update kai logon tak pahunchana hai. Kharcha publish ke waqt, read ke waqt ya dono mein baant sakte ho.
+For 2 million followers, eager fan-out creates up to 2 million inbox writes per post. For a small account, precomputed inboxes can make reads cheap. | 20 lakh followers ke liye ek post par 20 lakh inbox writes lag sakti hain. Chhote account mein precompute karna aasaan hai.
+Make four one-page sketches: short links, a feed, room chat and media uploads. For each draw the write path, hottest read and replay boundary. | Chaar one-pagers banao. Har system ka write path, sabse garam read aur replay ka point draw karo.
+Pick a hybrid threshold from measured write budget and freshness. Per-room sequence numbers solve a different problem: ordering chat messages across reconnects. | Threshold ko actual write budget aur freshness se chuno. Chat mein reconnect ke baad order ke liye room-wise sequence alag chahiye.
+New post>small account>Inbox fan-out;New post>large account>Author stream;Feed read>merge>Author stream;Feed read>fetch>Inbox fan-out
+kafka cache dynamo
+
+31 | Design studio: payments, tickets, nearby search and jobs
+Which worker owns a job after a long pause? | Lambi pause ke baad job kis worker ki hai?
+A lease grants time-limited ownership. A fencing token is a monotonically increasing generation that the resource checks before accepting a write. | Lease thodi der ke liye owner banati hai. Generation number se resource purane owner ki late write rok sakta hai.
+Worker A has token 8, pauses; B takes token 9 and writes. A resumes with 8. The destination must reject 8 once it has accepted 9. | A token 8 par ruk gaya. B token 9 se likhta hai. A laute toh destination ko purana token pehchanna hoga.
+Defend two designs, then sketch the others: payment reconciliation, ticket holds, radius search and distributed jobs. For radius search, filter candidates by exact distance. | Do designs defend karo, baaki do sketch karo. Nearby search mein pehle candidates lao, phir actual distance se filter karo.
+Lease expiry alone cannot stop an old process. An external destination without fencing or idempotency needs a different duplicate-handling contract. | Lease khatam hone se purana process band nahi hota. Destination token na samjhe toh duplicate handle karne ka alag contract chahiye.
+Worker A>token 8>Destination;Worker B>token 9>Destination;Destination>older generation>Reject;Destination>new generation>Apply
+raft idempotency saga fence
+
+32 | Capstone I: scope and contract
+What does a booking confirmation guarantee? | Booking confirm likhne ka matlab kya hai?
+A requirement states an observable outcome. An invariant must remain true for all permitted operations. | Requirement batati hai user kya dekh sakega. Invariant woh rule hai jo har valid operation ke baad sahi rehna chahiye.
+Scope the project to pre-created fixed slots, one tenant per request and one active owner per slot. Variable-duration overlapping visits require a different constraint. | Pehle se bane fixed slots lo. Har request ek tenant ki aur har slot ka ek active owner. Overlap wali flexible timings ka rule alag hoga.
+Write the API, a context diagram and SLO candidates. Define success, sold-out and key-reuse errors with example JSON. | API, context diagram aur SLO targets likho. Success, sold-out aur galat key reuse ke example JSON do.
+Separate the business outcome from service availability. A correct 409 for a contested slot can count as a correctly served request under your stated SLI. | Seat milna aur service ka sahi jawab dena alag measures hain. Expected 409 ko apni SLI definition mein saaf karo.
+Buyer>reserve>Booking system;Operator>publish slots>Booking system;Booking system>confirmed event>Notification system
+http c4 slo
+
+33 | Capstone II: reliable writes
+Who wins if two servers receive the same millisecond? | Do servers ko bilkul ek hi millisecond mein request mile toh?
+Shared arbitration enforces an invariant where all writers meet. An idempotency ledger preserves the result of one logical request across retries. | Faisla us jagah karo jahan sab writers aate hain. Request ledger se retry par pehle wala result milta hai.
+Two distinct keys contend on the same slot. One transaction commits its claim. If its HTTP reply is lost, a replay with the same key and payload returns its recorded booking. | Alag requests same slot maangti hain. Ek claim commit hota hai. Reply kho gaya toh same key aur payload ko purani booking do.
+Run the Java and SQL labs. Design the larger transaction including tenant, request key, payload fingerprint, claim and result. Test distinct keys, same key and mismatched reuse. | Java aur SQL labs chalao. Badi transaction design karo. Alag key, same key aur badle payload ke cases test karo.
+Slot uniqueness and request uniqueness protect different invariants. The SQL lab demonstrates the slot part; show the request-ledger proof separately in your submission. | Slot uniqueness aur request uniqueness alag rules hain. SQL lab slot ka proof deta hai. Request ledger ka evidence alag do.
+Service A>claim>Primary DB;Service B>claim>Primary DB;Primary DB>slot uniqueness>Active claim;Primary DB>request uniqueness>Stored response
+pgkeys isolation idempotency
+
+34 | Capstone III: events and replay
+What if a booking commits while the broker is down? | Booking commit hui par broker band tha toh?
+The transactional outbox stores a business change and an event record in one database transaction. A separate relay publishes pending records. | Booking aur bhejne wala event ek transaction mein save karo. Relay baad mein event publish karega.
+After commit, the relay publishes E7 and crashes before marking it sent. A second publication is possible. A consumer inbox can deduplicate its own local change. | Relay ne E7 bheja aur sent mark se pehle crash hua. E7 dobara aa sakta hai. Consumer apna local effect ek baar rakhe.
+Trace four crash points: before commit, after commit, after publish and after consumer commit. Name the durable rows at each point. | Chaar jagah crash maan kar har baar kaunsi rows disk par bachi hain woh likho. Replay se final state check karo.
+Retention of deduplication records must cover the supported replay window. Provider calls need provider-side keys or a reconciliation strategy. | Replay jitni der allowed hai utni der dedupe records sambhalo. External provider ke liye uski key ya reconciliation chahiye.
+Booking transaction>atomic>Booking plus outbox;Booking plus outbox>relay>Broker;Broker>redeliver>Consumer;Consumer>local transaction>Inbox plus effect
+outbox kafka
+
+35 | Capstone IV: operational evidence
+What fails first under a hot-slot burst? | Ek popular slot par bheed aayi toh sabse pehle kya bharega?
+A bottleneck is the resource limiting throughput for a given workload. Recovery evidence records the actual time and integrity of a restore. | Bottleneck us workload ka sabse tight resource hai. Recovery proof mein waqt ke saath data ki correctness bhi dikhao.
+100 contenders on one slot stress lock waits; 100 requests on distinct slots can expose pool or CPU limits. Measure both and separate expected conflicts from server errors. | 100 log ek slot par aur 100 alag slots par alag stress daalte hain. Expected conflicts ko server errors se alag gino.
+Run both distributions on synthetic data. Record p50/p95, throughput, wait time, one injected outage, the recovery timeline and estimated storage cost. | Dono loads chalao. p50/p95, throughput, wait time aur recovery timeline likho. Storage cost ki assumptions do.
+The bottleneck can move after a fix. Re-run the same workload and compare like-for-like samples before claiming an improvement. | Fix ke baad doosra resource limit ban sakta hai. Improvement bolne se pehle wahi workload dobara chalao.
+Traffic>many slots>Throughput run;Traffic>one slot>Contention run;Throughput run>observe>Evidence;Contention run>observe>Evidence
+load restore otel
+
+36 | Capstone V: design defense
+Can another engineer audit your decisions? | Doosra engineer tumhare decisions verify kar paayega?
+A design review links a decision to a constraint, an alternative, test evidence and a condition for revisiting it. | Har decision ke saath wajah, doosra option, proof aur badalne ka trigger hona chahiye.
+Defend a single write region today. When cross-region latency or recovery objectives become unacceptable, compare failover, synchronous replication and conflict resolution. | Abhi ek write region kyun hai samjhao. Latency ya recovery target tootne lage toh failover aur multi-region trade-offs compare karo.
+Deliver the portfolio and four mocks: two 60-minute LLD and two 45-minute HLD rounds. Repeat the weakest round with a new constraint. | Portfolio do, do LLD aur do HLD mocks karo. Sabse kamzor round ko nayi condition ke saath repeat karo.
+An auditable portfolio includes the API and schema, an original decision record, test logs, a failure timeline and measured limits with units and conditions. | Reviewer ko API, schema, decision record, test logs, failure timeline aur measurement ki units aur conditions milni chahiye.
+Requirements>justify>Design decision;Alternatives>challenge>Design decision;Experiments>verify>Design decision;Design decision>revisit on trigger>Next review
+c4 slo architect incident
